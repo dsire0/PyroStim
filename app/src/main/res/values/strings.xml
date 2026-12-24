@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Pyro</string>
+    <string name="fireworks_canvas_description">Full-screen dark sky fireworks canvas. Tap to burst, drag to trail bursts, or press and hold for a rapid finale.</string>
+</resources>

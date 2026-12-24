@@ -1,0 +1,6 @@
+{
+  "name": "Pyro",
+  "description": "Minimalist full-screen procedural fireworks simulator with pure black canvas, realistic particle physics, synthesized audio, and haptic feedback.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
