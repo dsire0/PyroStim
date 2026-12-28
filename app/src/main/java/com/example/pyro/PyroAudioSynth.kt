@@ -43,17 +43,17 @@ object PyroAudioSynth {
       val nWave = nWaveShock(t, 0.0045f) * 0.72f
 
       // Hollow aerial body (190 Hz -> 105 Hz) with warm 2nd harmonic for phone-speaker presence
-      val freq = 105.0 + 95.0 * exp((-t * 28.0).toDouble())
+      val freq = 105.0 + 95.0 * exp(-t * 28.0)
       phase += TWO_PI * freq / SAMPLE_RATE
-      val env = exp((-t * 15.0).toDouble()) * (1.0 - exp((-t * 420.0).toDouble()))
+      val env = exp(-t * 15.0) * (1.0 - exp(-t * 420.0))
       val body = (sin(phase) * 0.72 + sin(phase * 2.0) * 0.32) * env
 
       // Air-absorbed broadband crack noise
       val white = rng.nextDouble() * 2.0 - 1.0
-      val cut = 0.06 + 0.22 * exp((-t * 22.0).toDouble())
+      val cut = 0.06 + 0.22 * exp(-t * 22.0)
       lp1 += cut * (white - lp1)
       lp2 += (cut * 0.75) * (lp1 - lp2)
-      val blast = lp2 * exp((-t * 14.0).toDouble()) * 1.45
+      val blast = lp2 * exp(-t * 14.0) * 1.45
 
       dry[i] = (nWave + body + blast).toFloat()
     }
@@ -83,16 +83,16 @@ object PyroAudioSynth {
       val nWave = nWaveShock(t, 0.006f) * 0.28f
 
       // Warm muffled low-mid hollow puff (150 Hz -> 76 Hz)
-      val freq = 76.0 + 74.0 * exp((-t * 14.0).toDouble())
+      val freq = 76.0 + 74.0 * exp(-t * 14.0)
       phase += TWO_PI * freq / SAMPLE_RATE
-      val env = exp((-t * 7.8).toDouble()) * (1.0 - exp((-t * 140.0).toDouble()))
+      val env = exp(-t * 7.8) * (1.0 - exp(-t * 140.0))
       val body = (sin(phase) * 0.70 + sin(phase * 2.0) * 0.34) * env
 
       val white = rng.nextDouble() * 2.0 - 1.0
-      val cut = 0.032 + 0.095 * exp((-t * 9.0).toDouble())
+      val cut = 0.032 + 0.095 * exp(-t * 9.0)
       lp1 += cut * (white - lp1)
       lp2 += (cut * 0.70) * (lp1 - lp2)
-      val puff = lp2 * exp((-t * 6.5).toDouble()) * (1.0 - exp((-t * 95.0).toDouble())) * 1.65
+      val puff = lp2 * exp(-t * 6.5) * (1.0 - exp(-t * 95.0)) * 1.65
 
       dry[i] = (nWave + body + puff).toFloat()
     }
@@ -126,20 +126,20 @@ object PyroAudioSynth {
       val nWave = nWaveShock(t, 0.0075f) * 1.05f
 
       // Headphone sub core (54 Hz) + phone-speaker chest thump (110 -> 240 Hz harmonics)
-      val subFreq = 52.0 + 68.0 * exp((-t * 18.0).toDouble())
+      val subFreq = 52.0 + 68.0 * exp(-t * 18.0)
       phaseSub += TWO_PI * subFreq / SAMPLE_RATE
-      val punchFreq = 112.0 + 135.0 * exp((-t * 22.0).toDouble())
+      val punchFreq = 112.0 + 135.0 * exp(-t * 22.0)
       phasePunch += TWO_PI * punchFreq / SAMPLE_RATE
 
-      val bodyEnv = exp((-t * 7.2).toDouble()) * (1.0 - exp((-t * 360.0).toDouble()))
+      val bodyEnv = exp(-t * 7.2) * (1.0 - exp(-t * 360.0))
       val punch = (sin(phaseSub) * 0.62 + sin(phasePunch) * 0.56 + sin(phasePunch * 1.5) * 0.24) * bodyEnv
 
       // Air-absorbed broadband sky blast roar
       val white = rng.nextDouble() * 2.0 - 1.0
-      val cut = 0.042 + 0.20 * exp((-t * 11.0).toDouble())
+      val cut = 0.042 + 0.20 * exp(-t * 11.0)
       lp1 += cut * (white - lp1)
       lp2 += (cut * 0.68) * (lp1 - lp2)
-      val roar = lp2 * exp((-t * 6.0).toDouble()) * (1.0 - exp((-t * 240.0).toDouble())) * 1.85
+      val roar = lp2 * exp(-t * 6.0) * (1.0 - exp(-t * 240.0)) * 1.85
 
       dry[i] = (nWave + punch + roar).toFloat()
     }
@@ -172,21 +172,21 @@ object PyroAudioSynth {
       val t = i.toFloat() / SAMPLE_RATE
       val nWave = nWaveShock(t, 0.010f) * 1.32f
 
-      val subFreq = 38.0 + 78.0 * exp((-t * 14.0).toDouble())
+      val subFreq = 38.0 + 78.0 * exp(-t * 14.0)
       phaseSub += TWO_PI * subFreq / SAMPLE_RATE
-      val punchFreq = 98.0 + 165.0 * exp((-t * 18.0).toDouble())
+      val punchFreq = 98.0 + 165.0 * exp(-t * 18.0)
       phasePunch += TWO_PI * punchFreq / SAMPLE_RATE
 
-      val bodyEnv = exp((-t * 4.8).toDouble()) * (1.0 - exp((-t * 320.0).toDouble()))
+      val bodyEnv = exp(-t * 4.8) * (1.0 - exp(-t * 320.0))
       val harmonicCore =
         tanh((sin(phaseSub) * 0.88 + sin(phasePunch) * 0.68 + sin(phasePunch * 1.5) * 0.30) * 1.25) *
           bodyEnv
 
       val white = rng.nextDouble() * 2.0 - 1.0
-      val cut = 0.036 + 0.24 * exp((-t * 8.5).toDouble())
+      val cut = 0.036 + 0.24 * exp(-t * 8.5)
       lp1 += cut * (white - lp1)
       lp2 += (cut * 0.62) * (lp1 - lp2)
-      val blastRoar = lp2 * exp((-t * 4.0).toDouble()) * (1.0 - exp((-t * 210.0).toDouble())) * 2.15
+      val blastRoar = lp2 * exp(-t * 4.0) * (1.0 - exp(-t * 210.0)) * 2.15
 
       dry[i] = (nWave + harmonicCore + blastRoar).toFloat()
     }
@@ -222,21 +222,21 @@ object PyroAudioSynth {
         if (t < 0.028f) (rng.nextDouble() * 2.0 - 1.0) * exp((-t / 0.0065f).toDouble()) * 2.1
         else 0.0
 
-      val subFreq = 34.0 + 105.0 * exp((-t * 17.0).toDouble())
+      val subFreq = 34.0 + 105.0 * exp(-t * 17.0)
       phaseSub += TWO_PI * subFreq / SAMPLE_RATE
-      val punchFreq = 104.0 + 190.0 * exp((-t * 21.0).toDouble())
+      val punchFreq = 104.0 + 190.0 * exp(-t * 21.0)
       phasePunch += TWO_PI * punchFreq / SAMPLE_RATE
 
-      val bodyEnv = exp((-t * 4.2).toDouble()) * (1.0 - exp((-t * 700.0).toDouble()))
+      val bodyEnv = exp(-t * 4.2) * (1.0 - exp(-t * 700.0))
       val shockBody =
         tanh((sin(phaseSub) * 0.95 + sin(phasePunch) * 0.80 + sin(phasePunch * 2.0) * 0.35) * 1.45) *
           bodyEnv
 
       val white = rng.nextDouble() * 2.0 - 1.0
-      val cut = 0.040 + 0.34 * exp((-t * 7.0).toDouble())
+      val cut = 0.040 + 0.34 * exp(-t * 7.0)
       lp1 += cut * (white - lp1)
       lp2 += (cut * 0.60) * (lp1 - lp2)
-      val thunderBlast = lp2 * exp((-t * 3.4).toDouble()) * 2.35
+      val thunderBlast = lp2 * exp(-t * 3.4) * 2.35
 
       dry[i] = (nWave + whipCrack + shockBody + thunderBlast).toFloat()
     }
@@ -314,13 +314,13 @@ object PyroAudioSynth {
     for (i in 0 until drySamples) {
       val t = i.toFloat() / SAMPLE_RATE
       val nWave = nWaveShock(t, 0.0038f) * 0.92f
-      val freq = 135.0 + 185.0 * exp((-t * 32.0).toDouble())
+      val freq = 135.0 + 185.0 * exp(-t * 32.0)
       phase += TWO_PI * freq / SAMPLE_RATE
-      val tone = (sin(phase) * 0.65 + sin(phase * 2.0) * 0.30) * exp((-t * 18.0).toDouble())
+      val tone = (sin(phase) * 0.65 + sin(phase * 2.0) * 0.30) * exp(-t * 18.0)
 
       val w = rng.nextDouble() * 2.0 - 1.0
       lp += 0.22 * (w - lp)
-      val snap = lp * exp((-t * 16.0).toDouble()) * 1.45
+      val snap = lp * exp(-t * 16.0) * 1.45
 
       dry[i] = (nWave + tone + snap).toFloat()
     }
@@ -353,7 +353,7 @@ object PyroAudioSynth {
       val u = t / durationSec
       // Rapid unstable pitch rise to ~4.1kHz then screeching drop with 21 Hz LFO vibrato
       val vibrato = 145.0 * sin(t * TWO_PI * 21.0)
-      val baseFreq = 1950.0 + 2150.0 * sin(u * PI * 0.92) * exp((-u * 0.9).toDouble()) + vibrato
+      val baseFreq = 1950.0 + 2150.0 * sin(u * PI * 0.92) * exp(-u * 0.9) + vibrato
       phase = (phase + baseFreq / SAMPLE_RATE) % 1.0
 
       // Gritty triangle + sawtooth blend pushed through warm saturation
@@ -373,7 +373,7 @@ object PyroAudioSynth {
       hp = 0.84 * (hp + w - prevW)
       prevW = w
 
-      val env = (1.0 - exp((-t * 36.0).toDouble())) * exp((-t * 3.1).toDouble())
+      val env = (1.0 - exp(-t * 36.0)) * exp(-t * 3.1)
       val mixed = tanh((bpBand * 0.72 + raw * 0.22 + hp * 0.20) * env * 1.05)
       out[i] = (mixed * 23500.0).toInt().coerceIn(-32767, 32767).toShort()
     }
@@ -408,7 +408,7 @@ object PyroAudioSynth {
       val w = rng.nextDouble() * 2.0 - 1.0
       lpAir += 0.16 * (w - lpAir)
 
-      val env = (1.0 - exp((-t * 26.0).toDouble())) * exp((-t * 2.6).toDouble())
+      val env = (1.0 - exp(-t * 26.0)) * exp(-t * 2.6)
       val mixed = tanh((lp * 0.78 + lpAir * 0.50) * amChop * env * 1.25)
       out[i] = (mixed * 25500.0).toInt().coerceIn(-32767, 32767).toShort()
     }
@@ -433,7 +433,7 @@ object PyroAudioSynth {
       prevW = w
       prevHp1 = hp1
 
-      val env = (1.0 - exp((-t * 24.0).toDouble())) * exp((-t * 2.8).toDouble())
+      val env = (1.0 - exp(-t * 24.0)) * exp(-t * 2.8)
       val sparkle = 0.50 + 0.50 * sin(t * 118.0 + rng.nextDouble() * 1.4)
       out[i] = (tanh(hp2 * env * sparkle * 0.82) * 24500.0).toInt().coerceIn(-32767, 32767).toShort()
     }
@@ -456,9 +456,90 @@ object PyroAudioSynth {
       prevW = w
       lp += 0.28 * (hp - lp)
 
-      val env = (1.0 - exp((-t * 9.0).toDouble())) * exp((-t * 1.65).toDouble())
+      val env = (1.0 - exp(-t * 9.0)) * exp(-t * 1.65)
       val rainShimmer = 0.62 + 0.38 * sin(t * 58.0 + rng.nextDouble() * 0.9)
       out[i] = (tanh(lp * env * rainShimmer * 0.78) * 25500.0).toInt().coerceIn(-32767, 32767).toShort()
+    }
+    return out
+  }
+
+  /**
+   * Authentic hollow HDPE/cardboard mortar tube lift-charge "THWUMP!" at 44.1 kHz:
+   * compressed air-plug pop + hollow tube resonance (155 -> 66 Hz) + black-powder lift puff.
+   */
+  fun synthMortarThump(): ShortArray {
+    val drySamples = (SAMPLE_RATE * 0.28f).toInt()
+    val dry = FloatArray(drySamples)
+    val rng = Random(7741)
+
+    var phase = 0.0
+    var lp1 = 0.0
+    var lp2 = 0.0
+
+    for (i in 0 until drySamples) {
+      val t = i.toFloat() / SAMPLE_RATE
+      val plugPop = nWaveShock(t, 0.0055f) * 0.85f
+
+      // Resonant hollow mortar cylinder mode (155 Hz -> 66 Hz) with warm chest harmonics
+      val freq = 66.0 + 92.0 * exp(-t * 24.0)
+      phase += TWO_PI * freq / SAMPLE_RATE
+      val tubeEnv = exp(-t * 13.5) * (1.0 - exp(-t * 480.0))
+      val tubeBody = (sin(phase) * 0.84 + sin(phase * 2.0) * 0.36 + sin(phase * 3.0) * 0.14) * tubeEnv
+
+      // Muffled black-powder gas expulsion puff
+      val white = rng.nextDouble() * 2.0 - 1.0
+      val cut = 0.030 + 0.14 * exp(-t * 18.0)
+      lp1 += cut * (white - lp1)
+      lp2 += (cut * 0.72) * (lp1 - lp2)
+      val puff = lp2 * exp(-t * 11.0) * (1.0 - exp(-t * 260.0)) * 1.55
+
+      dry[i] = (plugPop + tubeBody * 1.15 + puff).toFloat()
+    }
+
+    return applyLakefrontAcoustics(
+      dry = dry,
+      totalDurationSec = 0.62f,
+      scatterMix = 0.28f,
+      rollMix = 0.18f,
+      rollDecayRate = 4.2f,
+      masterGain = 1.02f,
+    )
+  }
+
+  /**
+   * Ascending mortar comet propellant fizz/whoosh at 44.1 kHz: airy upward-sweeping lift tail hiss
+   * with subtle sparkling black-powder grit that tapers cleanly toward apex.
+   */
+  fun synthRisingCometWhoosh(): ShortArray {
+    val durationSec = 0.85f
+    val totalSamples = (SAMPLE_RATE * durationSec).toInt()
+    val out = ShortArray(totalSamples)
+    val rng = Random(7817)
+
+    var hp = 0.0
+    var prevW = 0.0
+    var lp = 0.0
+    var sparkleLp = 0.0
+
+    for (i in 0 until totalSamples) {
+      val t = i.toFloat() / SAMPLE_RATE
+      val u = t / durationSec
+      val w = rng.nextDouble() * 2.0 - 1.0
+
+      // Airy band-passed propellant tail sweeping smoothly down slightly as distance increases
+      hp = 0.82 * (hp + w - prevW)
+      prevW = w
+      val lpCut = 0.36 - 0.20 * u
+      lp += lpCut * (hp - lp)
+
+      // Subtle rising spark-tail sizzle texture
+      val crack = if (rng.nextDouble() < 0.014) (rng.nextDouble() * 2.0 - 1.0) * 1.4 else 0.0
+      sparkleLp += 0.28 * (crack - sparkleLp)
+
+      val env = (1.0 - exp(-t * 26.0)) * exp(-u * 2.35)
+      val fade = if (i > totalSamples - 1600) (totalSamples - i) / 1600.0 else 1.0
+      val mixed = tanh((lp * 1.25 + sparkleLp * 0.55) * env * 1.15) * fade
+      out[i] = (mixed * 21500.0).toInt().coerceIn(-32767, 32767).toShort()
     }
     return out
   }
@@ -522,7 +603,7 @@ object PyroAudioSynth {
       val t = i.toFloat() / SAMPLE_RATE
       val white = rng.nextDouble() * 2.0 - 1.0
       // Darken the rolling tail gradually as distance increases across the lake
-      val cutoff = 0.022 + 0.055 * exp((-t * 1.4).toDouble())
+      val cutoff = 0.022 + 0.055 * exp(-t * 1.4)
       lpRoll1 += cutoff * (white - lpRoll1)
       lpRoll2 += (cutoff * 0.65) * (lpRoll1 - lpRoll2)
       // Gentle high-pass at ~45 Hz to keep the rolling tail clean without muddy DC drift
@@ -531,7 +612,7 @@ object PyroAudioSynth {
 
       // Slight organic cloud/shoreline undulation in the rolling tail
       val undulation = 0.84 + 0.16 * sin(t * 7.5 + sin(t * 3.1))
-      val rollEnv = (1.0 - exp((-t * rollSwellAttack).toDouble())) * exp((-t * rollDecayRate).toDouble())
+      val rollEnv = (1.0 - exp(-t * rollSwellAttack)) * exp((-t * rollDecayRate).toDouble())
       wet[i] += (hpRoll * rollEnv * undulation * rollMix * 2.25).toFloat()
     }
 

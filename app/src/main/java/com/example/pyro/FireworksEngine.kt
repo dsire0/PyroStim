@@ -19,6 +19,13 @@ interface PyroEventListener {
     isRapidBarrage: Boolean,
   )
 
+  fun onMortarLaunched(
+    xNorm: Float,
+    yNorm: Float,
+    zDepth: Float,
+    launchEnergy: Float,
+  )
+
   fun onCracklePop(xNorm: Float, yNorm: Float, zDepth: Float, intensity: Float)
 
   fun onCrossetteSplit(xNorm: Float, yNorm: Float, zDepth: Float, intensity: Float)
@@ -39,6 +46,8 @@ class FireworksEngine(
     const val MAX_TRAIL_POINTS = 10
     const val MAX_FLASHES = 36
     const val MAX_INSERTS = 48
+    const val MAX_MORTARS = 24
+    const val MAX_MORTAR_TRAIL = 8
 
     // Kinematic motion modes
     const val MOTION_BALLISTIC = 0
@@ -160,20 +169,67 @@ class FireworksEngine(
     var trailSteps: Int = 5
   }
 
+  /** Ascending ground-to-sky mortar rocket launched by an upward flick gesture or finale beat. */
+  class ActiveMortar {
+    var active: Boolean = false
+    var x: Float = 0f
+    var y: Float = 0f
+    var vx: Float = 0f
+    var vy: Float = 0f
+    var age: Float = 0f
+    var detonateAtSec: Float = 0.72f
+    var gravity: Float = 420f
+    var drag: Float = 0.65f
+    var zDepth: Float = 0.38f
+    var launchEnergy: Float = 0.7f
+    var headColor: Int = 0
+    var tailColor: Int = 0
+    var sparkAcc: Float = 0f
+
+    val trailX = FloatArray(MAX_MORTAR_TRAIL)
+    val trailY = FloatArray(MAX_MORTAR_TRAIL)
+    var trailCount: Int = 0
+    var trailHead: Int = 0
+    var trailSampleAcc: Float = 0f
+
+    fun resetTrail(px: Float, py: Float) {
+      trailX[0] = px
+      trailY[0] = py
+      trailCount = 1
+      trailHead = 0
+      trailSampleAcc = 0f
+    }
+
+    fun pushTrailPoint(px: Float, py: Float) {
+      trailHead = (trailHead + 1) % MAX_MORTAR_TRAIL
+      trailX[trailHead] = px
+      trailY[trailHead] = py
+      if (trailCount < MAX_MORTAR_TRAIL) trailCount++
+    }
+  }
+
   val particles: Array<Particle> = Array(MAX_PARTICLES) { Particle() }
   val flashes: Array<DetonationFlash> = Array(MAX_FLASHES) { DetonationFlash() }
   val inserts: Array<DelayedInsert> = Array(MAX_INSERTS) { DelayedInsert() }
+  val mortars: Array<ActiveMortar> = Array(MAX_MORTARS) { ActiveMortar() }
 
   var activeParticleCount: Int = 0
     private set
 
+  var highestActiveParticleIdx: Int = -1
+    private set
+
   var activeInsertCount: Int = 0
+    private set
+
+  var activeMortarCount: Int = 0
     private set
 
   internal val rng = Random(System.nanoTime())
   private var particleCursor = 0
   private var flashCursor = 0
   private var insertCursor = 0
+  private var mortarCursor = 0
   private var elapsedSec = 0f
 
   internal val whiteCoreArgb = IncandescentWhite.toArgb()
@@ -230,8 +286,186 @@ class FireworksEngine(
   }
 
   /**
-   * Smoothly remaps active particles, trails, flashes, and inserts when rotating between portrait
-   * and landscape so nothing gets abruptly clipped by the new viewport dimensions.
+   * Launches an aimed mortar rocket along any 360-degree flick vector (up, down, left, right, or
+   * diagonal in any orientation), complete with muzzle flash, trailing sparks, mortar tube audio,
+   * and apex/travel detonation.
+   */
+  fun launchMortar(
+    startX: Float,
+    startY: Float,
+    flickVx: Float,
+    flickVy: Float,
+    density: Float,
+    canvasWidth: Float,
+    canvasHeight: Float,
+  ) {
+    if (canvasWidth < 10f || canvasHeight < 10f) return
+    val safeDensity = density.coerceAtLeast(1f)
+    val m = acquireMortar()
+
+    // Normalize 360-degree flick direction (default straight up if zero vector)
+    val rawSpeed = hypot(flickVx, flickVy)
+    val dirX = if (rawSpeed > 1f) flickVx / rawSpeed else 0f
+    val dirY = if (rawSpeed > 1f) flickVy / rawSpeed else -1f
+
+    // Scale travel speed naturally to the viewport span along the flick axis (works identically in portrait & landscape)
+    val axisSpan =
+      hypot(canvasWidth * dirX, canvasHeight * dirY).coerceAtLeast(minOf(canvasWidth, canvasHeight))
+    val minSpeed = axisSpan * 0.78f
+    val maxSpeed = axisSpan * 1.48f
+    val clampedSpeed = rawSpeed.coerceIn(minSpeed, maxSpeed)
+    val energy =
+      ((clampedSpeed - minSpeed) / (maxSpeed - minSpeed).coerceAtLeast(1f)).coerceIn(0.15f, 1.0f)
+
+    val mat =
+      if (rng.nextFloat() < 0.65f) BurnableMaterial.CHARCOAL_IRON
+      else BurnableMaterial.TITANIUM_FLITTER
+
+    // Subtle ballistic gravity arc keeps sideways & diagonal rockets sleek and upward shots arching cleanly
+    val grav = minOf(canvasWidth, canvasHeight) * if (dirY < -0.55f) 0.72f else 0.34f
+    val flightTime = (0.42f + energy * 0.42f).coerceIn(0.40f, 0.88f)
+    val edgePad = 16f * safeDensity
+
+    m.active = true
+    m.x = startX.coerceIn(edgePad, (canvasWidth - edgePad).coerceAtLeast(edgePad))
+    m.y = startY.coerceIn(edgePad, (canvasHeight - edgePad).coerceAtLeast(edgePad))
+    m.vx = dirX * clampedSpeed
+    m.vy = dirY * clampedSpeed
+    m.age = 0f
+    m.detonateAtSec = flightTime
+    m.gravity = grav
+    m.drag = 0.68f
+    m.zDepth = (0.28f + rng.nextFloat() * 0.34f).coerceIn(0.20f, 0.72f)
+    m.launchEnergy = energy
+    m.headColor = whiteCoreArgb
+    m.tailColor = mat.tailArgb
+    m.sparkAcc = 0f
+    m.resetTrail(m.x, m.y)
+
+    // Brief warm launch muzzle flash right at the flick origin
+    spawnFlash(
+      x = m.x,
+      y = m.y,
+      maxRadius = (32f + 16f * energy) * safeDensity,
+      lifetime = 0.11f,
+      colorArgb = mat.primaryArgb,
+      isShockwaveRing = false,
+    )
+
+    var count = 0
+    for (i in 0 until MAX_MORTARS) {
+      if (mortars[i].active) count++
+    }
+    activeMortarCount = count
+
+    val xNorm = (m.x / canvasWidth).coerceIn(0f, 1f)
+    val yNorm = (m.y / canvasHeight).coerceIn(0f, 1f)
+    listener?.onMortarLaunched(xNorm, yNorm, m.zDepth, energy)
+  }
+
+  /**
+   * Conducts one rhythmic beat of a two-finger Grand Finale salvo: alternates fanned batteries,
+   * symmetrical 3D stereo wing flanks, rapid twin mortars, and massive 3-point climax bursts.
+   * Returns true on climax beats for elevated crescendo haptics.
+   */
+  fun spawnFinaleSalvoBeat(
+    beatIndex: Int,
+    width: Float,
+    height: Float,
+    density: Float,
+  ): Boolean {
+    if (width < 10f || height < 10f) return false
+    val phase = beatIndex % 8
+    return when (phase) {
+      0, 2, 4 -> {
+        // Fanned sweep: left -> center -> right across the upper sky
+        val xFrac =
+          when (phase) {
+            0 -> 0.22f + rng.nextFloat() * 0.10f
+            2 -> 0.45f + rng.nextFloat() * 0.10f
+            else -> 0.68f + rng.nextFloat() * 0.10f
+          }
+        val yFrac = 0.18f + rng.nextFloat() * 0.26f
+        spawnFirework(
+          x = width * xFrac,
+          y = height * yFrac,
+          density = density,
+          canvasWidth = width,
+          canvasHeight = height,
+          intensityMultiplier = 1.05f,
+          isRapidBarrage = true,
+        )
+        false
+      }
+      1, 3, 5 -> {
+        // Symmetrical left + right 3D binaural stereo wing flanks
+        val spread = 0.20f + rng.nextFloat() * 0.16f
+        val yFrac = 0.20f + rng.nextFloat() * 0.30f
+        spawnFirework(
+          x = width * (0.50f - spread),
+          y = height * yFrac,
+          density = density,
+          canvasWidth = width,
+          canvasHeight = height,
+          intensityMultiplier = 0.95f,
+          isRapidBarrage = true,
+        )
+        spawnFirework(
+          x = width * (0.50f + spread),
+          y = height * (yFrac + (rng.nextFloat() - 0.5f) * 0.06f).coerceIn(0.14f, 0.58f),
+          density = density,
+          canvasWidth = width,
+          canvasHeight = height,
+          intensityMultiplier = 0.95f,
+          isRapidBarrage = true,
+        )
+        false
+      }
+      6 -> {
+        // Twin fanned ground mortars streaking upward into the climax
+        launchMortar(
+          startX = width * 0.34f,
+          startY = height * 0.90f,
+          flickVx = -width * 0.18f,
+          flickVy = -height * 1.25f,
+          density = density,
+          canvasWidth = width,
+          canvasHeight = height,
+        )
+        launchMortar(
+          startX = width * 0.66f,
+          startY = height * 0.90f,
+          flickVx = width * 0.18f,
+          flickVy = -height * 1.25f,
+          density = density,
+          canvasWidth = width,
+          canvasHeight = height,
+        )
+        false
+      }
+      else -> {
+        // Climax beat: synchronized 3-point Grand Finale fan across the entire 3D soundstage!
+        val xs = floatArrayOf(0.20f, 0.50f, 0.80f)
+        val ys = floatArrayOf(0.26f, 0.17f, 0.26f)
+        for (k in 0..2) {
+          spawnFirework(
+            x = width * (xs[k] + (rng.nextFloat() - 0.5f) * 0.05f),
+            y = height * (ys[k] + (rng.nextFloat() - 0.5f) * 0.05f),
+            density = density,
+            canvasWidth = width,
+            canvasHeight = height,
+            intensityMultiplier = if (k == 1) 1.28f else 1.08f,
+            isRapidBarrage = false,
+          )
+        }
+        true
+      }
+    }
+  }
+
+  /**
+   * Smoothly remaps active particles, trails, flashes, inserts, and ascending mortars when rotating
+   * between portrait and landscape so nothing gets abruptly clipped by the new viewport dimensions.
    */
   fun remapForResize(oldW: Float, oldH: Float, newW: Float, newH: Float) {
     if (oldW < 10f || oldH < 10f || newW < 10f || newH < 10f) return
@@ -249,6 +483,18 @@ class FireworksEngine(
       if (!ins.active) continue
       ins.x *= sx
       ins.y *= sy
+    }
+    for (i in 0 until MAX_MORTARS) {
+      val m = mortars[i]
+      if (!m.active) continue
+      m.x *= sx
+      m.y *= sy
+      m.vx *= sx
+      m.vy *= sy
+      for (tIdx in 0 until MAX_MORTAR_TRAIL) {
+        m.trailX[tIdx] *= sx
+        m.trailY[tIdx] *= sy
+      }
     }
     for (i in 0 until MAX_PARTICLES) {
       val p = particles[i]
@@ -302,9 +548,83 @@ class FireworksEngine(
     }
     activeInsertCount = liveInserts
 
-    // 3. Update active particles
+    // 2b. Update omnidirectional flick mortars and detonate cleanly at apex/target/edge
+    var liveMortars = 0
+    for (i in 0 until MAX_MORTARS) {
+      val m = mortars[i]
+      if (!m.active) continue
+      m.age += dt
+      val damp = exp(-m.drag * dt)
+      m.vx *= damp
+      m.vy = m.vy * damp + m.gravity * dt
+      m.x += m.vx * dt
+      m.y += m.vy * dt
+
+      m.trailSampleAcc += dt
+      if (m.trailSampleAcc >= 0.012f) {
+        m.trailSampleAcc = 0f
+        m.pushTrailPoint(m.x, m.y)
+      }
+
+      // Shed glowing lift-charge sparks opposite the rocket's true 2D flight direction
+      m.sparkAcc += dt
+      if (m.sparkAcc >= 0.022f) {
+        m.sparkAcc = 0f
+        val spark = acquireParticle()
+        if (spark != null) {
+          initParticle(
+            p = spark,
+            x = m.x,
+            y = m.y,
+            z = 0f,
+            vx = -m.vx * 0.14f + (rng.nextFloat() - 0.5f) * 48f * safeDensity,
+            vy = -m.vy * 0.14f + (rng.nextFloat() - 0.5f) * 48f * safeDensity,
+            vz = 0f,
+            lifetime = 0.22f + rng.nextFloat() * 0.20f,
+            drag = 2.8f,
+            gravity = 115f * safeDensity,
+            radius = (1.15f + rng.nextFloat() * 0.6f) * safeDensity,
+            startColor = whiteCoreArgb,
+            endColor = m.tailColor,
+            tailColor = m.tailColor,
+            tertiaryColor = m.tailColor,
+            coreHeatFraction = 0.45f,
+            strobeFreq = 0f,
+            trailSteps = 3,
+            triggerType = TRIGGER_NONE,
+            isSubParticle = true,
+          )
+        }
+      }
+
+      val reachedFlightTime = m.age >= m.detonateAtSec
+      val hitBoundaryMovingOut =
+        (m.x <= width * 0.05f && m.vx < 0f) ||
+          (m.x >= width * 0.95f && m.vx > 0f) ||
+          (m.y <= height * 0.06f && m.vy < 0f) ||
+          (m.y >= height * 0.94f && m.vy > 0f)
+      if (reachedFlightTime || hitBoundaryMovingOut) {
+        m.active = false
+        spawnFirework(
+          x = m.x.coerceIn(width * 0.06f, width * 0.94f),
+          y = m.y.coerceIn(height * 0.07f, height * 0.93f),
+          density = safeDensity,
+          canvasWidth = width,
+          canvasHeight = height,
+          intensityMultiplier = 1.08f + m.launchEnergy * 0.26f,
+          isRapidBarrage = false,
+        )
+      } else {
+        liveMortars++
+      }
+    }
+    activeMortarCount = liveMortars
+
+    // 3. Update active particles (bounded to highestActiveParticleIdx to skip empty slots)
+    val scanLimit = highestActiveParticleIdx
     var liveCount = 0
-    for (i in 0 until MAX_PARTICLES) {
+    var newHighest = -1
+    for (i in 0..scanLimit) {
       val p = particles[i]
       if (!p.active) continue
 
@@ -367,6 +687,7 @@ class FireworksEngine(
         p.trailCount = 1
         p.trailHead = 0
         liveCount++
+        newHighest = i
         continue
       }
 
@@ -428,9 +749,24 @@ class FireworksEngine(
       }
 
       liveCount++
+      newHighest = i
+    }
+
+    // Account for any child sparks spawned beyond scanLimit during triggers in this frame
+    if (highestActiveParticleIdx > scanLimit) {
+      for (i in (scanLimit + 1)..highestActiveParticleIdx) {
+        if (particles[i].active) {
+          liveCount++
+          newHighest = i
+        }
+      }
     }
 
     activeParticleCount = liveCount
+    highestActiveParticleIdx = newHighest
+    if (liveCount == 0) {
+      particleCursor = 0
+    }
   }
 
   private fun detonateInsert(
@@ -721,11 +1057,25 @@ class FireworksEngine(
     return fallback
   }
 
+  private fun acquireMortar(): ActiveMortar {
+    for (n in 0 until MAX_MORTARS) {
+      val idx = (mortarCursor + n) % MAX_MORTARS
+      if (!mortars[idx].active) {
+        mortarCursor = (idx + 1) % MAX_MORTARS
+        return mortars[idx]
+      }
+    }
+    val fallback = mortars[mortarCursor]
+    mortarCursor = (mortarCursor + 1) % MAX_MORTARS
+    return fallback
+  }
+
   internal fun acquireParticle(): Particle? {
     for (n in 0 until 72) {
       val idx = (particleCursor + n) % MAX_PARTICLES
       if (!particles[idx].active) {
         particleCursor = (idx + 1) % MAX_PARTICLES
+        if (idx > highestActiveParticleIdx) highestActiveParticleIdx = idx
         return particles[idx]
       }
     }
@@ -733,11 +1083,14 @@ class FireworksEngine(
       val idx = (particleCursor + n) % MAX_PARTICLES
       if (particles[idx].isSubParticle) {
         particleCursor = (idx + 1) % MAX_PARTICLES
+        if (idx > highestActiveParticleIdx) highestActiveParticleIdx = idx
         return particles[idx]
       }
     }
-    val fallback = particles[particleCursor]
-    particleCursor = (particleCursor + 1) % MAX_PARTICLES
+    val idx = particleCursor
+    val fallback = particles[idx]
+    particleCursor = (idx + 1) % MAX_PARTICLES
+    if (idx > highestActiveParticleIdx) highestActiveParticleIdx = idx
     return fallback
   }
 
@@ -769,6 +1122,9 @@ class FireworksEngine(
     igniteDelaySec: Float = 0f,
     isSubParticle: Boolean = false,
   ) {
+    if (!p.active) {
+      activeParticleCount++
+    }
     p.active = true
     p.x = x
     p.y = y

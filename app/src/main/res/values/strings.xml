@@ -1,4 +1,10 @@
 <resources>
     <string name="app_name">Pyro</string>
-    <string name="fireworks_canvas_description">Full-screen dark sky fireworks canvas. Tap to burst, drag to trail bursts, or press and hold for a rapid finale.</string>
+    <string name="fireworks_canvas_description">Full-screen dark sky fireworks canvas. Tap to burst, flick in any direction to launch rockets, drag to trail bursts or elemental sparks, hold for rapid fire, hold two fingers for a grand finale, tap the bottom-right corner or three fingers near the bottom for aircraft and helicopter flybys, tap the top-right corner to cycle OLED, 8-bit, 16-bit, and Alchemy modes, or tap top-left in Alchemy mode for a void sweep clear.</string>
+    <string name="hint_tap_drag_hold">Tap · Drag · Hold</string>
+    <string name="hint_flick_mortar">Flick any direction to launch rockets</string>
+    <string name="hint_two_finger_finale">Hold two fingers for a grand finale</string>
+    <string name="hint_three_finger_planes">Tap bottom-right or 3 fingers low for flybys</string>
+    <string name="hint_corner_mode">Tap top-right for 8-bit, 16-bit &amp; Alchemy</string>
+    <string name="mode_label_luminous_oled">OLED</string>
 </resources>
